@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10392b">
+  <meta name="description" content="Make a secure M-Pesa payment to Pay Cyprian.">
+  <title>Pay Cyprian | M-Pesa</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">PC</div>
+      <div><h1>Pay Cyprian</h1><p>Simple and secure M-Pesa payments</p></div>
+    </header>
+
+    <section class="panel">
+      <div class="intro">
+        <span class="eyebrow">M-PESA CHECKOUT</span>
+        <h2>Make a payment</h2>
+        <p>Enter the amount and the phone number registered with M-Pesa.</p>
+      </div>
+
+      <form id="payment-form">
+        <label for="amount">Amount (KES)</label>
+        <input id="amount" name="amount" type="number" min="1" max="250000" step="1"
+          placeholder="e.g. 500" required inputmode="numeric">
+
+        <label for="phone">M-Pesa phone number</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel"
+          placeholder="07XXXXXXXX or 2547XXXXXXXX" required>
+
+        <button id="pay-button" type="submit">Pay with M-Pesa</button>
+        <p class="fine-print">An M-Pesa prompt will appear on your phone. Check the amount and recipient before entering your PIN.</p>
+      </form>
+
+      <section id="status" class="status hidden" aria-live="polite">
+        <div id="status-icon" class="status-icon">…</div>
+        <h3 id="status-title">Preparing payment</h3>
+        <p id="status-message"></p>
+        <div id="receipt-wrap" class="receipt hidden">
+          <span>M-Pesa receipt number</span>
+          <strong id="receipt"></strong>
+        </div>
+        <button id="new-payment" class="secondary hidden" type="button">Make a new payment</button>
+      </section>
+      <p id="error" class="error hidden" role="alert"></p>
+    </section>
+    <footer>Payments are processed by Safaricom M-Pesa.</footer>
+  </main>
+</body>
+</html>
