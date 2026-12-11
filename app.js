@@ -1,140 +1,116 @@
 
 const form = document.querySelector("#payment-form");
 const payButton = document.querySelector("#pay-button");
+const amountInput = document.querySelector("#amount");
+const phoneInput = document.querySelector("#phone");
 
 const statusBox = document.querySelector("#status");
 const statusIcon = document.querySelector("#status-icon");
 const statusTitle = document.querySelector("#status-title");
 const statusMessage = document.querySelector("#status-message");
-
 const errorBox = document.querySelector("#error");
-const receiptWrap = document.querySelector("#receipt-wrap");
-const receiptText = document.querySelector("#receipt");
-const newPaymentButton = document.querySelector("#new-payment");
 
-// Create demo confirmation button
-const demoButton = document.createElement("button");
+function normalizePhone(phone) {
+  let number = phone.replace(/\D/g, "");
 
-demoButton.type = "button";
-demoButton.className = "secondary hidden";
-demoButton.textContent = "Complete demo payment";
+  if (number.startsWith("0")) {
+    number = "254" + number.substring(1);
+  } else if (number.startsWith("7") || number.startsWith("1")) {
+    number = "254" + number;
+  }
 
-statusBox.appendChild(demoButton);
+  if (!/^254[71]\d{8}$/.test(number)) {
+    throw new Error("Enter a valid Kenyan M-Pesa phone number.");
+  }
 
-// Display payment status
-function showStatus(title, message, icon = "…") {
-    statusBox.classList.remove("hidden");
-
-    statusTitle.textContent = title;
-    statusMessage.textContent = message;
-    statusIcon.textContent = icon;
+  return number;
 }
 
-// Display errors
+function showStatus(title, message, icon = "⏳") {
+  if (statusBox) statusBox.hidden = false;
+  if (statusIcon) statusIcon.textContent = icon;
+  if (statusTitle) statusTitle.textContent = title;
+  if (statusMessage) statusMessage.textContent = message;
+}
+
 function showError(message) {
+  if (errorBox) {
     errorBox.textContent = message;
-    errorBox.classList.remove("hidden");
+    errorBox.hidden = false;
+  } else {
+    alert(message);
+  }
 }
 
-// Reset payment form
-function reset() {
-    form.reset();
-
-    form.classList.remove("hidden");
-    statusBox.classList.add("hidden");
-
-    receiptWrap.classList.add("hidden");
-    newPaymentButton.classList.add("hidden");
-    demoButton.classList.add("hidden");
-    errorBox.classList.add("hidden");
-
-    payButton.disabled = false;
-    payButton.textContent = "Pay with M-Pesa";
-}
-
-// New payment
-newPaymentButton.addEventListener("click", reset);
-
-// Complete simulated payment
-demoButton.addEventListener("click", () => {
-
-    demoButton.disabled = true;
-    demoButton.textContent = "Processing demo...";
-
-    showStatus(
-        "Demo payment successful!",
-        "This is a simulated transaction for demonstration purposes. No real M-Pesa payment was made and no money was transferred.",
-        "✓"
-    );
-
-    receiptWrap.classList.remove("hidden");
-
-    receiptText.textContent = "DEMO ONLY - NOT A SAFARICOM RECEIPT";
-
-    demoButton.classList.add("hidden");
-    newPaymentButton.classList.remove("hidden");
-
-});
-
-// Handle payment form
-form.addEventListener("submit", (event) => {
-
+if (form) {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    errorBox.classList.add("hidden");
-    receiptWrap.classList.add("hidden");
-
-    demoButton.classList.add("hidden");
-    newPaymentButton.classList.add("hidden");
-
-    const amount = Number(
-        document.querySelector("#amount").value
-    );
-
-    const phone = document.querySelector("#phone").value.trim();
-
-    // Validate amount
-    if (
-        !Number.isInteger(amount) ||
-        amount < 1 ||
-        amount > 250000
-    ) {
-        showError(
-            "Enter a whole-number amount between KSh 1 and KSh 250,000."
-        );
-        return;
+    if (errorBox) {
+      errorBox.hidden = true;
+      errorBox.textContent = "";
     }
 
-    // Validate phone number
-    const normalizedPhone = phone.replace(/[\s-]/g, "");
+    const amount = Number(amountInput.value);
+    let phone;
 
-    if (!/^(?:\+?254|0)7\d{8}$/.test(normalizedPhone)) {
-        showError(
-            "Enter a valid Kenyan mobile number, for example 0712345678 or 254712345678."
-        );
-        return;
+    try {
+      phone = normalizePhone(phoneInput.value);
+    } catch (error) {
+      showError(error.message);
+      return;
     }
 
-    // Display checkout
-    form.classList.add("hidden");
+    if (!Number.isFinite(amount) || amount < 1 || !Number.isInteger(amount)) {
+      showError("Enter a valid amount of at least KSh 1.");
+      return;
+    }
 
     payButton.disabled = true;
+    payButton.textContent = "Connecting to M-Pesa...";
 
     showStatus(
-        "Demo checkout",
-        `You have selected KSh ${amount.toLocaleString("en-KE")}. Phone number: ${phone}. This is a front-end demonstration, not a real M-Pesa request.`,
-        "!"
+      "Processing payment",
+      "Please wait while we request your M-Pesa STK Push."
     );
 
-    // Show simulated payment option
-    demoButton.disabled = false;
-    demoButton.textContent = "Complete demo payment";
-    demoButton.classList.remove("hidden");
+    try {
+      const response = await fetch("/api/pay", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          amount,
+          phone
+        })
+      });
 
-    payButton.disabled = false;
-    payButton.textContent = "Pay with M-Pesa";
+      const result = await response.json();
 
-});
+      if (!response.ok || result.success === false) {
+        throw new Error(
+          result.message || "Unable to initiate M-Pesa payment."
+        );
+      }
 
-// Start with a clean form
-reset();
+      showStatus(
+        "STK Push sent",
+        "Check your phone and enter your M-Pesa PIN to authorize payment."
+      );
+
+      payButton.textContent = "STK Push sent";
+
+    } catch (error) {
+      showError(error.message || "Payment request failed. Please try again.");
+      showStatus(
+        "Payment request failed",
+        "Please check your details and try again.",
+        "❌"
+      );
+
+      payButton.disabled = false;
+      payButton.textContent = "Pay with M-Pesa";
+    }
+  });
+}
