@@ -1,6 +1,6 @@
 
 /* =================================
-   PAY CYPRIAN - WEBSITE DESIGN
+   PAY CYPRIAN - CYPTECH SOLUTIONS
    ================================= */
 
 :root {
@@ -12,6 +12,8 @@
   --muted: #718078;
   --border: #e2ebe5;
   --red: #dc3545;
+  --indigo: #3730a3;
+  --gold: #d4a72c;
   --shadow: 0 12px 35px rgba(16, 57, 43, 0.09);
 }
 
@@ -73,6 +75,7 @@ body {
   font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.7px;
+  color: #22c55e;
 }
 
 .brand p {
@@ -109,7 +112,7 @@ body {
 }
 
 .intro h2 {
-  color: var(--dark-green);
+  color: var(--indigo);
   font-size: 29px;
   line-height: 1.25;
   margin-bottom: 10px;
@@ -135,6 +138,18 @@ body {
   margin-top: 17px;
 }
 
+/* AMOUNT LABEL */
+
+#payment-form label[for="amount"] {
+  color: var(--red);
+}
+
+/* PHONE LABEL */
+
+#payment-form label[for="phone"] {
+  color: var(--green);
+}
+
 #payment-form input {
   width: 100%;
   padding: 15px 16px;
@@ -142,7 +157,7 @@ body {
   border-radius: 10px;
   outline: none;
   font-size: 16px;
-  color: var(--text);
+  color: #111111;
   background: #f9fcfa;
   transition: 0.2s ease;
 }
@@ -153,8 +168,18 @@ body {
   box-shadow: 0 0 0 4px rgba(21, 148, 71, 0.10);
 }
 
-#payment-form input::placeholder {
-  color: #a5b2aa;
+/* AMOUNT PLACEHOLDER */
+
+#amount::placeholder {
+  color: #111111;
+  opacity: 1;
+}
+
+/* PHONE PLACEHOLDER */
+
+#phone::placeholder {
+  color: var(--green);
+  opacity: 1;
 }
 
 /* PAYMENT BUTTON */
@@ -163,19 +188,19 @@ body {
   width: 100%;
   margin-top: 25px;
   padding: 16px;
-  background: var(--green);
-  color: white;
+  background: var(--gold);
+  color: #173329;
   border: none;
   border-radius: 11px;
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 6px 15px rgba(21, 148, 71, 0.2);
+  box-shadow: 0 6px 15px rgba(212, 167, 44, 0.25);
   transition: 0.2s ease;
 }
 
 #pay-button:hover {
-  background: #107c39;
+  background: #bd9221;
   transform: translateY(-2px);
 }
 
@@ -335,4 +360,4 @@ footer {
   body {
     padding-top: 60px;
   }
-  }
+}
