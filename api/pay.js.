@@ -1,0 +1,158 @@
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({
+      success: false,
+      message: "Method not allowed."
+    });
+  }
+
+  try {
+    const {
+      DARAJA_CONSUMER_KEY,
+      DARAJA_CONSUMER_SECRET,
+      DARAJA_PASSKEY,
+      DARAJA_SHORTCODE,
+      DARAJA_TILL_NUMBER,
+      DARAJA_CALLBACK_URL
+    } = process.env;
+
+    const required = [
+      DARAJA_CONSUMER_KEY,
+      DARAJA_CONSUMER_SECRET,
+      DARAJA_PASSKEY,
+      DARAJA_SHORTCODE,
+      DARAJA_TILL_NUMBER,
+      DARAJA_CALLBACK_URL
+    ];
+
+    if (required.some(value => !value)) {
+      throw new Error("Payment configuration is incomplete.");
+    }
+
+    const { amount, phone } = req.body || {};
+    const paymentAmount = Number(amount);
+
+    if (
+      !Number.isInteger(paymentAmount) ||
+      paymentAmount < 1 ||
+      paymentAmount > 250000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid amount between KSh 1 and KSh 250,000."
+      });
+    }
+
+    if (!/^254[71]\d{8}$/.test(String(phone || ""))) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Kenyan phone number."
+      });
+    }
+
+    const baseUrl = "https://api.safaricom.co.ke";
+
+    // Generate Daraja access token
+    const credentials = Buffer.from(
+      `${DARAJA_CONSUMER_KEY}:${DARAJA_CONSUMER_SECRET}`
+    ).toString("base64");
+
+    const tokenResponse = await fetch(
+      `${baseUrl}/oauth/v1/generate?grant_type=client_credentials`,
+      {
+        headers: {
+          Authorization: `Basic ${credentials}`
+        }
+      }
+    );
+
+    const tokenData = await tokenResponse.json();
+
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      throw new Error("Could not authenticate with Safaricom.");
+    }
+
+    // Generate Nairobi timestamp
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Nairobi",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date());
+
+    const values = Object.fromEntries(
+      parts.map(part => [part.type, part.value])
+    );
+
+    const timestamp =
+      values.year +
+      values.month +
+      values.day +
+      values.hour +
+      values.minute +
+      values.second;
+
+    const password = Buffer.from(
+      `${DARAJA_SHORTCODE}${DARAJA_PASSKEY}${timestamp}`
+    ).toString("base64");
+
+    // Initiate Buy Goods STK Push
+    const stkResponse = await fetch(
+      `${baseUrl}/mpesa/stkpush/v1/processrequest`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          BusinessShortCode: DARAJA_SHORTCODE,
+          Password: password,
+          Timestamp: timestamp,
+          TransactionType: "CustomerBuyGoodsOnline",
+          Amount: paymentAmount,
+          PartyA: phone,
+          PartyB: DARAJA_TILL_NUMBER,
+          PhoneNumber: phone,
+          CallBackURL: DARAJA_CALLBACK_URL,
+          AccountReference: "PAYCYPRIAN",
+          TransactionDesc: "Website payment"
+        })
+      }
+    );
+
+    const stkData = await stkResponse.json();
+
+    if (!stkResponse.ok || stkData.ResponseCode !== "0") {
+      console.error("Daraja STK error:", stkData);
+
+      return res.status(502).json({
+        success: false,
+        message:
+          stkData.errorMessage ||
+          stkData.ResponseDescription ||
+          "Safaricom could not accept the payment request."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: stkData.CustomerMessage || "STK Push request accepted.",
+      checkoutRequestId: stkData.CheckoutRequestID,
+      merchantRequestId: stkData.MerchantRequestID
+    });
+
+  } catch (error) {
+    console.error("Payment initiation error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Payment could not be initiated."
+    });
+  }
+}
